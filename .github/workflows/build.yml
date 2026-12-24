@@ -1,0 +1,70 @@
+name: Build Shafsa Office APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Copy web assets
+        run: |
+          rm -rf app/src/main/assets
+          mkdir -p app/src/main/assets
+          cp -r www/* app/src/main/assets/
+
+      - name: Generate temporary release keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore release.keystore \
+            -alias shafsa \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass shafsa12345 \
+            -keypass shafsa12345 \
+            -dname "CN=Shafsa Office, OU=Personal, O=Shafsa, L=Karachi, S=Sindh, C=PK"
+
+      - name: Build Release APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon clean assembleRelease --warning-mode none
+
+      - name: Zipalign and Sign Release APK (v1+v2+v3)
+        run: |
+          BUILD_TOOLS_DIR="$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)"
+          RAW_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED_APK="app/build/outputs/apk/release/app-release-aligned.apk"
+          SIGNED_APK="Shafsa-Office-release.apk"
+
+          "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$RAW_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks release.keystore \
+            --ks-key-alias shafsa \
+            --ks-pass pass:shafsa12345 \
+            --key-pass pass:shafsa12345 \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out "$SIGNED_APK" \
+            "$ALIGNED_APK"
+
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$SIGNED_APK"
+
+      - name: Upload Release APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shafsa-Office-Release-APK
+          path: Shafsa-Office-release.apk
+          if-no-files-found: error
