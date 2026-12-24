@@ -24,8 +24,9 @@ jobs:
 
       - name: Accept Android SDK licenses
         run: |
+          set -e
           mkdir -p "$ANDROID_HOME/licenses"
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null
 
       - name: Copy web assets
         run: |
