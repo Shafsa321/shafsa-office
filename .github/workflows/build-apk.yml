@@ -28,7 +28,9 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon clean assembleDebug --warning-mode none
+      - name: Verify APK exists
+        run: ls -lh app/build/outputs/apk/debug/
       - uses: actions/upload-artifact@v4
         with:
           name: Shafsa-Office-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
